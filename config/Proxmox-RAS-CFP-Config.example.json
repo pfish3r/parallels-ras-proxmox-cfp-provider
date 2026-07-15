@@ -1,0 +1,12 @@
+{
+  "log_level": "Debug",
+  "native_snapshot_versioning": true,
+  "treat_stop_as_delete_for_tracked_clones": true,
+  "auto_start_completed_tracked_clones": false,
+  "post_clone_reboot": true,
+  "post_clone_reboot_method": "reboot",
+  "post_clone_reboot_settle_seconds": 60,
+  "preserve_mac_on_recreate": true,
+  "preserve_mac_state_ttl_minutes": 240,
+  "rollback_lock_wait_on_start": true
+}
