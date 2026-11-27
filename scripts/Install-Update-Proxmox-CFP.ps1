@@ -61,7 +61,7 @@ $backupPath = if ($hadExisting) { "$target.backup-$stamp" } else { $null }
 function Get-ProviderVersion([string]$FilePath) {
     if (-not (Test-Path -LiteralPath $FilePath)) { return $null }
     $source = Get-Content -LiteralPath $FilePath -Raw -ErrorAction Stop
-    if ($source -match "(?m)^\s*\$script:ProviderScriptVersion\s*=\s*['""](\d+(?:\.\d+){1,3})['""]") {
+    if ($source -match '(?m)^\s*\$script:ProviderScriptVersion\s*=\s*[''\"](\d+(?:\.\d+){1,3})[''\"]') {
         return [version]$Matches[1]
     }
     return $null
@@ -88,7 +88,7 @@ try {
     [void][System.Management.Automation.Language.Parser]::ParseFile(
         $tempFile, [ref]$tokens, [ref]$parseErrors
     )
-    if (@($parseErrors).Count -gt 0) {
+    if ($parseErrors -and $parseErrors.Count -gt 0) {
         throw ("Downloaded script has PowerShell syntax errors: " + (($parseErrors | ForEach-Object Message) -join '; '))
     }
 
