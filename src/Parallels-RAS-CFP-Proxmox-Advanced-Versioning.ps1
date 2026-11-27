@@ -25,6 +25,8 @@
     This script requires PowerShell 7 or later.
 .NOTES  
     File Name  : Parallels-RAS-CFP-Proxmox-Advanced-Versioning.ps1
+    Author     : Parallels
+    Modified by: Presales Paul Fisher
     Based on   : Parallels-RAS-CFP-Proxmox-Advanced.ps1
     Modified   : Native Proxmox snapshot versioning for Parallels RAS
 #>
