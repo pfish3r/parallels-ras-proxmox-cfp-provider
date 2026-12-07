@@ -9,6 +9,8 @@
     if installation or service start fails.
 
     It never overwrites the local Proxmox-RAS-CFP-Config.json or runtime state.
+    Requires the existing provider PS1, with the exact expected filename, to
+    be present in -InstallDirectory before downloading or restarting services.
     The default script folder is C:\CFP Script; override with -InstallDirectory.
 
     By default, an installed version newer than GitHub is not downgraded.
@@ -56,9 +58,26 @@ if (@($service).Count -ne 1) {
 
 $targetDir = [IO.Path]::GetFullPath($InstallDirectory)
 $target = Join-Path $targetDir $scriptName
-$hadExisting = Test-Path -LiteralPath $target
+
+# Confirm the expected name and the existing provider file before stopping any service.
+Write-Host "Expected provider script name: $scriptName" -ForegroundColor Cyan
+Write-Host "Checking existing provider path: $target"
+if (-not (Test-Path -LiteralPath $targetDir -PathType Container)) {
+    throw "Provider folder does not exist: '$targetDir'. Specify the correct -InstallDirectory."
+}
+if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+    $otherScripts = @(Get-ChildItem -LiteralPath $targetDir -Filter '*.ps1' -File -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+    $foundText = if ($otherScripts.Count -gt 0) { $otherScripts -join ', ' } else { '(none)' }
+    throw "Expected provider script NOT FOUND: '$target'. Found PS1 files: $foundText. Check -InstallDirectory and the provider filename. Nothing was replaced or restarted."
+}
+if ((Split-Path -Path $target -Leaf) -cne $scriptName) {
+    throw "Unexpected provider filename: '$target'. Expected exactly '$scriptName'."
+}
+Write-Host "Confirmed: existing provider script found with correct filename." -ForegroundColor Green
+
+$hadExisting = $true
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$backupPath = if ($hadExisting) { "$target.backup-$stamp" } else { $null }
+$backupPath = "$target.backup-$stamp"
 
 function Get-ProviderVersion([string]$FilePath) {
     if (-not (Test-Path -LiteralPath $FilePath)) { return $null }
@@ -141,9 +160,15 @@ try {
         $stoppedService = $true
     }
 
-    # Replace only the PS1. Local credentials, configs, logs and state are untouched.
+    # Replace only the existing PS1 at the exact verified filename.
+    # Local credentials, configs, logs and state are untouched.
     Copy-Item -LiteralPath $tempFile -Destination $target -Force
     $replaced = $true
+
+    if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+        throw "Provider script missing after update: $target"
+    }
+    Write-Host "Verified deployed filename: $(Split-Path -Path $target -Leaf)" -ForegroundColor Green
 
     $installedHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
     if ($installedHash -ne $remoteHash) { throw 'Installed file checksum mismatch.' }
