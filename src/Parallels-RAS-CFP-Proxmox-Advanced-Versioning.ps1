@@ -1,4 +1,4 @@
-# Parallels RAS Proxmox CFP Provider - v2.4.2 API-only native snapshot provider
+# Parallels RAS Proxmox CFP Provider - v2.4.2.1 API-only native snapshot provider
 <#  
 .SYNOPSIS  
     Parallels RAS Custom Provider Script for Proxmox VE - Native Snapshot Versioning
@@ -33,7 +33,7 @@
 
 Set-StrictMode -Version Latest
 
-$script:ProviderScriptVersion = '2.4.2'
+$script:ProviderScriptVersion = '2.4.2.1'
 $script:ProviderProtocolVersion = '1.0.0' # CFP protocol version. Do not use script release version here.
 $script:ProviderScriptBuildDate = '2026-06-15'
 
@@ -2896,6 +2896,20 @@ function Handle-GuestControl {
 
         if ($action -eq 'delete') {
             Invoke-ProviderDeleteVm -Node $node -VmId $vmId -Reason 'guest_control_delete'
+
+            # Delete is completed and verified by Invoke-ProviderDeleteVm.
+            # Return a successful CFP response immediately. There is no $resp here:
+            # unlike power actions, deletion does not call Invoke-ProxmoxApi from
+            # Handle-GuestControl, so using $resp would throw under StrictMode.
+            return @{
+                result = @{
+                    id      = $vmId
+                    node    = $node
+                    action  = 'delete'
+                    upid    = $null
+                    message = "$($script:ProviderNamePrefix) Guest control [$requestedControl] completed successfully"
+                }
+            }
         }
         else {
             Apply-ProviderOptionalSettings -Settings (Read-ProviderExternalConfig) -SourceName $script:ProviderConfigPath
