@@ -11,8 +11,10 @@
     It never overwrites the local Proxmox-RAS-CFP-Config.json or runtime state.
     The default script folder is C:\CFP Script; override with -InstallDirectory.
 
-    To avoid accidental downgrades, v2.4.3+ is not replaced with v2.4.2
-    unless -AllowDowngrade is explicitly specified.
+    By default, an installed version newer than GitHub is not downgraded.
+    Use -AllowDowngrade to override. The deployment filename stays fixed:
+    Parallels-RAS-CFP-Proxmox-Advanced-Versioning.ps1.
+    The RAS Provider Service is restarted even when the file is unchanged.
 .EXAMPLE
     pwsh -NoProfile -ExecutionPolicy Bypass -File .\Install-Update-Proxmox-CFP.ps1 -InstallDirectory 'C:\CFP Script'
 .EXAMPLE
@@ -110,7 +112,16 @@ try {
     if ($hadExisting) {
         $localHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
         if ($remoteHash -eq $localHash) {
-            Write-Host "Already current: $scriptName (SHA256 match). No service restart needed." -ForegroundColor Green
+            Write-Host "Already current: $scriptName (SHA256 match)." -ForegroundColor Green
+            Write-Host "Restarting RAS provider service as requested."
+            $service.Refresh()
+            if ($service.Status -ne 'Stopped') {
+                Stop-Service -Name $service.Name -ErrorAction Stop
+                (Get-Service -Name $service.Name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
+            }
+            Start-Service -Name $service.Name -ErrorAction Stop
+            (Get-Service -Name $service.Name).WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
+            Write-Host "RAS Provider Service restarted successfully." -ForegroundColor Green
             return
         }
     }
